@@ -1,7 +1,7 @@
 FROM archlinux:base-devel
 
-ARG QUICK_SHARUN_URL=https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/2f0fc36efc2d31d86abb3039edc11c902ca3c774/useful-tools/quick-sharun.sh
-ARG DEBLOATED_PACKAGES_URL=https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/2f0fc36efc2d31d86abb3039edc11c902ca3c774/useful-tools/get-debloated-pkgs.sh
+ARG QUICK_SHARUN_URL=https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/7753e0aeb9114272c9edcc7c0d09126528de2c1c/useful-tools/quick-sharun.sh
+ARG DEBLOATED_PACKAGES_URL=https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/7753e0aeb9114272c9edcc7c0d09126528de2c1c/useful-tools/get-debloated-pkgs.sh
 
 COPY release/linux/packages.txt /tmp/wsfs-gui-packages.txt
 
