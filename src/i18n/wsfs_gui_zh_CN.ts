@@ -249,12 +249,24 @@
         <translation>TLS 证书哈希</translation>
     </message>
     <message>
-        <source>BSD Flock Mode</source>
-        <translation>BSD Flock 模式</translation>
+        <source>Disable cache</source>
+        <translation>禁用缓存</translation>
     </message>
     <message>
-        <source>default</source>
-        <translation>默认</translation>
+        <source>Allow other owner</source>
+        <translation>允许修改为其他所有者</translation>
+    </message>
+    <message>
+        <source>Allowed xattr prefixes</source>
+        <translation>允许的扩展属性前缀</translation>
+    </message>
+    <message>
+        <source>Empty = disabled (comma-separated)</source>
+        <translation>为空时禁用（逗号分隔）</translation>
+    </message>
+    <message>
+        <source>Disable xattr append</source>
+        <translation>禁用扩展属性追加</translation>
     </message>
     <message>
         <source>Scheme</source>

@@ -34,8 +34,15 @@ QStringList buildWsfsMountArgs(const Profile &profile)
     args << "--no-log-time";
     args << "--no-log-color";
     args << "--json-log";
+#if defined(Q_OS_LINUX)
+    if (profile.noCache)
+        args << "--no-cache";
+    else if (profile.structTimeout >= 0)
+        args << "--struct-timeout" << QString::number(profile.structTimeout);
+#else
     if (profile.structTimeout >= 0)
         args << "--struct-timeout" << QString::number(profile.structTimeout);
+#endif
     if (!profile.password.isEmpty())
         args << "--password" << "env:WSFS_GUI_PWD";
     if (profile.pingInterval >= 0)
@@ -43,9 +50,7 @@ QStringList buildWsfsMountArgs(const Profile &profile)
     if (!profile.certHash.isEmpty())
         args << "--cert-hash" << profile.certHash;
 
-#if defined(Q_OS_LINUX)
-    if (!profile.flockMode.isEmpty())
-        args << "--flock" << profile.flockMode;
+#if defined(Q_OS_UNIX)
     if (profile.directMount)
         args << "--direct-mount";
     if (profile.uid >= 0)
@@ -56,6 +61,14 @@ QStringList buildWsfsMountArgs(const Profile &profile)
         args << "--other-uid" << QString::number(profile.otherUid);
     if (profile.otherGid >= 0)
         args << "--other-gid" << QString::number(profile.otherGid);
+    if (profile.allowOtherOwner)
+        args << "--allow-other-owner";
+    for (const QString &prefix : profile.xattrPrefixes) {
+        if (!prefix.isEmpty())
+            args << "--xattr-prefix" << prefix;
+    }
+    if (profile.disableXAttrAppend)
+        args << "--disable-xattr-append";
 #endif
 
 #if defined(Q_OS_WIN)

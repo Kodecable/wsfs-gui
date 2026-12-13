@@ -1,5 +1,6 @@
 #include "profile.hpp"
 
+#include <QJsonArray>
 #include <QUuid>
 
 namespace {
@@ -20,6 +21,38 @@ int parseOptionalInt(const QVariant &value, int unsetValue = -1)
     const int fromText = text.toInt(&ok);
     return ok ? fromText : unsetValue;
 }
+
+QStringList normalizeStringList(const QStringList &items)
+{
+    QStringList result;
+    result.reserve(items.size());
+    for (const QString &item : items) {
+        const QString trimmed = item.trimmed();
+        if (!trimmed.isEmpty())
+            result.push_back(trimmed);
+    }
+    return result;
+}
+
+QStringList parseXAttrPrefixes(const QVariant &value)
+{
+    if (!value.isValid() || value.isNull())
+        return {};
+
+    if (value.metaType().id() == QMetaType::QStringList)
+        return normalizeStringList(value.toStringList());
+
+    if (value.metaType().id() == QMetaType::QVariantList) {
+        QStringList items;
+        const QVariantList list = value.toList();
+        items.reserve(list.size());
+        for (const QVariant &entry : list)
+            items.push_back(entry.toString());
+        return normalizeStringList(items);
+    }
+
+    return normalizeStringList(value.toString().split(',', Qt::SkipEmptyParts));
+}
 }
 
 QVariantMap profileToDetailMap(const Profile &profile)
@@ -38,14 +71,17 @@ QVariantMap profileToDetailMap(const Profile &profile)
     map["mountPoint"] = profile.mountPoint;
     map["logLevel"] = profile.logLevel;
     map["structTimeout"] = profile.structTimeout;
+    map["noCache"] = profile.noCache;
     map["directMount"] = profile.directMount;
     map["uid"] = profile.uid;
     map["gid"] = profile.gid;
     map["otherUid"] = profile.otherUid;
     map["otherGid"] = profile.otherGid;
+    map["allowOtherOwner"] = profile.allowOtherOwner;
+    map["xattrPrefixes"] = profile.xattrPrefixes;
+    map["disableXAttrAppend"] = profile.disableXAttrAppend;
     map["pingInterval"] = profile.pingInterval;
     map["certHash"] = profile.certHash;
-    map["flockMode"] = profile.flockMode;
     map["volumeLabel"] = profile.volumeLabel;
     map["masqueradeAsNtfs"] = profile.masqueradeAsNtfs;
     return map;
@@ -82,14 +118,17 @@ QJsonObject profileToJson(const Profile &profile, bool includePassword)
     object["mountPoint"] = profile.mountPoint;
     object["logLevel"] = profile.logLevel;
     object["structTimeout"] = profile.structTimeout;
+    object["noCache"] = profile.noCache;
     object["directMount"] = profile.directMount;
     object["uid"] = profile.uid;
     object["gid"] = profile.gid;
     object["otherUid"] = profile.otherUid;
     object["otherGid"] = profile.otherGid;
+    object["allowOtherOwner"] = profile.allowOtherOwner;
+    object["xattrPrefixes"] = QJsonArray::fromStringList(profile.xattrPrefixes);
+    object["disableXAttrAppend"] = profile.disableXAttrAppend;
     object["pingInterval"] = profile.pingInterval;
     object["certHash"] = profile.certHash;
-    object["flockMode"] = profile.flockMode;
     object["volumeLabel"] = profile.volumeLabel;
     object["masqueradeAsNtfs"] = profile.masqueradeAsNtfs;
     return object;
@@ -111,6 +150,7 @@ Profile profileFromJson(const QJsonObject &object, int fallbackIndex)
     profile.mountPoint = object.value("mountPoint").toString();
     profile.logLevel = object.value("logLevel").toString("info");
     profile.structTimeout = object.value("structTimeout").toInt(-1);
+    profile.noCache = object.value("noCache").toBool(false);
     profile.directMount = object.value("directMount").toBool(false);
     profile.uid = object.value("uid").toInt(-1);
     profile.gid = object.value("gid").toInt(-1);
@@ -128,9 +168,18 @@ Profile profileFromJson(const QJsonObject &object, int fallbackIndex)
     } else {
         profile.otherGid = -1;
     }
+    profile.allowOtherOwner = object.value("allowOtherOwner").toBool(false);
+    if (object.value("xattrPrefixes").isArray()) {
+        QStringList prefixes;
+        const QJsonArray array = object.value("xattrPrefixes").toArray();
+        prefixes.reserve(array.size());
+        for (const QJsonValue &entry : array)
+            prefixes.push_back(entry.toString());
+        profile.xattrPrefixes = normalizeStringList(prefixes);
+    }
+    profile.disableXAttrAppend = object.value("disableXAttrAppend").toBool(false);
     profile.pingInterval = object.value("pingInterval").toInt(-1);
     profile.certHash = object.value("certHash").toString();
-    profile.flockMode = object.value("flockMode").toString();
     profile.volumeLabel = object.value("volumeLabel").toString();
     profile.masqueradeAsNtfs = object.value("masqueradeAsNtfs").toBool(false);
 
@@ -164,6 +213,8 @@ bool updateProfileFromPayload(Profile &profile, const QVariantMap &payload)
         profile.appendWsfsQuery = payload.value("appendWsfsQuery").toBool();
     if (payload.contains("structTimeout"))
         profile.structTimeout = parseOptionalInt(payload.value("structTimeout"));
+    if (payload.contains("noCache"))
+        profile.noCache = payload.value("noCache").toBool();
     if (payload.contains("directMount"))
         profile.directMount = payload.value("directMount").toBool();
     if (payload.contains("uid"))
@@ -174,12 +225,16 @@ bool updateProfileFromPayload(Profile &profile, const QVariantMap &payload)
         profile.otherUid = parseOptionalInt(payload.value("otherUid"));
     if (payload.contains("otherGid"))
         profile.otherGid = parseOptionalInt(payload.value("otherGid"));
+    if (payload.contains("allowOtherOwner"))
+        profile.allowOtherOwner = payload.value("allowOtherOwner").toBool();
+    if (payload.contains("xattrPrefixes"))
+        profile.xattrPrefixes = parseXAttrPrefixes(payload.value("xattrPrefixes"));
+    if (payload.contains("disableXAttrAppend"))
+        profile.disableXAttrAppend = payload.value("disableXAttrAppend").toBool();
     if (payload.contains("pingInterval"))
         profile.pingInterval = parseOptionalInt(payload.value("pingInterval"));
     if (payload.contains("certHash"))
         profile.certHash = payload.value("certHash").toString().trimmed();
-    if (payload.contains("flockMode"))
-        profile.flockMode = payload.value("flockMode").toString().trimmed();
     if (payload.contains("masqueradeAsNtfs"))
         profile.masqueradeAsNtfs = payload.value("masqueradeAsNtfs").toBool();
 

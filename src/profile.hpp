@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 struct Profile {
@@ -18,16 +19,20 @@ struct Profile {
     QString mountPoint;
     QString logLevel = "info";
     int structTimeout = -1;
+    bool noCache = false;
 
     bool directMount = false;
     int uid = -1;
     int gid = -1;
     int otherUid = -1;
     int otherGid = -1;
+    bool allowOtherOwner = false;
+
+    QStringList xattrPrefixes;
+    bool disableXAttrAppend = false;
 
     int pingInterval = -1;
     QString certHash;
-    QString flockMode;
 
     QString volumeLabel;
     bool masqueradeAsNtfs = false;

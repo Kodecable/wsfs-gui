@@ -36,6 +36,18 @@ Item {
         return result
     }
 
+    function parseXAttrPrefixes(value) {
+        if (Array.isArray(value)) {
+            return value
+                .map(function(part) { return String(part).trim() })
+                .filter(function(part) { return part.length > 0 })
+        }
+        return String(value || "")
+            .split(",")
+            .map(function(part) { return part.trim() })
+            .filter(function(part) { return part.length > 0 })
+    }
+
     function loadProfile(nextProfile) {
         profile = nextProfile || ({})
         if (!profile || profile.id === undefined)
@@ -54,6 +66,7 @@ Item {
         structTimeoutField.text = (profile.structTimeout !== undefined && profile.structTimeout >= 0)
                                   ? String(profile.structTimeout)
                                   : ""
+        noCacheBox.checked = !!profile.noCache
 
         directMountBox.checked = !!profile.directMount
         uidField.text = (profile.uid !== undefined && profile.uid >= 0) ? String(profile.uid) : ""
@@ -64,12 +77,14 @@ Item {
         otherGidField.text = (profile.otherGid !== undefined && profile.otherGid >= 0)
                               ? String(profile.otherGid)
                               : ""
+        allowOtherOwnerBox.checked = !!profile.allowOtherOwner
+        xattrPrefixesField.text = parseXAttrPrefixes(profile.xattrPrefixes).join(", ")
+        disableXAttrAppendBox.checked = !!profile.disableXAttrAppend
 
         pingIntervalField.text = (profile.pingInterval !== undefined && profile.pingInterval >= 0)
                                   ? String(profile.pingInterval)
                                   : ""
         certHashField.text = profile.certHash || ""
-        flockModeField.currentIndex = Math.max(0, flockModeField.find(profile.flockMode || ""))
 
         volumeLabelField.text = profile.volumeLabel || ""
         masqueradeAsNtfsBox.checked = !!profile.masqueradeAsNtfs
@@ -87,14 +102,17 @@ Item {
             mountPoint: normalizeWindowsMountPoint(mountPointField.text),
             logLevel: logLevelField.currentValue,
             structTimeout: structTimeoutField.text.trim(),
+            noCache: noCacheBox.checked,
             directMount: directMountBox.checked,
             uid: uidField.text.trim(),
             gid: gidField.text.trim(),
             otherUid: otherUidField.text.trim(),
             otherGid: otherGidField.text.trim(),
+            allowOtherOwner: allowOtherOwnerBox.checked,
+            xattrPrefixes: parseXAttrPrefixes(xattrPrefixesField.text),
+            disableXAttrAppend: disableXAttrAppendBox.checked,
             pingInterval: pingIntervalField.text.trim(),
             certHash: certHashField.text.trim(),
-            flockMode: flockModeField.currentValue,
             volumeLabel: volumeLabelField.text.trim(),
             masqueradeAsNtfs: masqueradeAsNtfsBox.checked
         }
@@ -120,6 +138,7 @@ Item {
             structTimeout: (source.structTimeout !== undefined && parseInt(source.structTimeout) >= 0)
                            ? String(parseInt(source.structTimeout))
                            : "",
+            noCache: !!source.noCache,
             directMount: !!source.directMount,
             uid: (source.uid !== undefined && parseInt(source.uid) >= 0) ? String(parseInt(source.uid)) : "",
             gid: (source.gid !== undefined && parseInt(source.gid) >= 0) ? String(parseInt(source.gid)) : "",
@@ -129,11 +148,13 @@ Item {
             otherGid: (source.otherGid !== undefined && parseInt(source.otherGid) >= 0)
                        ? String(parseInt(source.otherGid))
                        : "",
+            allowOtherOwner: !!source.allowOtherOwner,
+            xattrPrefixes: parseXAttrPrefixes(source.xattrPrefixes),
+            disableXAttrAppend: !!source.disableXAttrAppend,
             pingInterval: (source.pingInterval !== undefined && parseInt(source.pingInterval) >= 0)
                            ? String(parseInt(source.pingInterval))
                            : "",
             certHash: source.certHash || "",
-            flockMode: source.flockMode || "",
             volumeLabel: source.volumeLabel || "",
             masqueradeAsNtfs: !!source.masqueradeAsNtfs
         }
@@ -225,12 +246,27 @@ Item {
                 horizontalAlignment: Text.AlignRight
                 Layout.preferredWidth: 160
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                color: Theme.text
+                color: structTimeoutField.enabled ? Theme.text : Theme.textSubtle
             }
             AppTextField {
                 id: structTimeoutField
+                enabled: !(root.isLinux && noCacheBox.checked)
                 Layout.fillWidth: true
                 placeholderText: qsTr("Empty = default")
+            }
+
+            Label {
+                text: qsTr("Disable cache")
+                horizontalAlignment: Text.AlignRight
+                visible: root.isLinux
+                Layout.preferredWidth: 160
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                color: Theme.text
+            }
+            AppCheckBox {
+                id: noCacheBox
+                visible: root.isLinux
+                Layout.fillWidth: true
             }
 
             Label {
@@ -445,25 +481,45 @@ Item {
             }
 
             Label {
-                text: qsTr("BSD Flock Mode")
+                text: qsTr("Allow other owner")
                 horizontalAlignment: Text.AlignRight
-                visible: root.isLinux
+                visible: root.isUnix
                 Layout.preferredWidth: 160
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 color: Theme.text
             }
-            AppComboBox {
-                id: flockModeField
-                visible: root.isLinux
-                model: [
-                    { text: qsTr("default"), value: "" },
-                    { text: "ofd", value: "ofd" },
-                    { text: "unsupported", value: "unsupported" },
-                    { text: "noop", value: "noop" }
-                ]
-                textRole: "text"
-                valueRole: "value"
-                currentIndex: 0
+            AppCheckBox {
+                id: allowOtherOwnerBox
+                visible: root.isUnix
+                Layout.fillWidth: true
+            }
+
+            Label {
+                text: qsTr("Allowed xattr prefixes")
+                horizontalAlignment: Text.AlignRight
+                visible: root.isUnix
+                Layout.preferredWidth: 160
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                color: Theme.text
+            }
+            AppTextField {
+                id: xattrPrefixesField
+                visible: root.isUnix
+                Layout.fillWidth: true
+                placeholderText: qsTr("Empty = disabled (comma-separated)")
+            }
+
+            Label {
+                text: qsTr("Disable xattr append")
+                horizontalAlignment: Text.AlignRight
+                visible: root.isUnix
+                Layout.preferredWidth: 160
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                color: Theme.text
+            }
+            AppCheckBox {
+                id: disableXAttrAppendBox
+                visible: root.isUnix
                 Layout.fillWidth: true
             }
 
